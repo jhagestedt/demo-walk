@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101214">
+  <meta name="description" content="EQ Remote Services — a mocked connected electric vehicle fleet dashboard.">
+  <title>EQ Remote Services · Fleet overview</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="EQ Remote Services home"><span class="brand-mark">EQ<span>●</span></span><span class="brand-name">REMOTE SERVICES<span>CONNECTED. ELECTRIC.</span></span></a>
+      <nav aria-label="Main navigation"><span class="nav-active">Fleet overview</span><span class="nav-divider"></span><span class="nav-context">Vehicle control center</span></nav>
+      <div class="topbar-right"><span class="environment">MOCK ENVIRONMENT</span><span class="avatar" aria-label="Administrator">AD</span></div>
+    </header>
+
+    <main>
+      <section class="page-heading">
+        <div><div class="eyebrow">YOUR CONNECTED GARAGE</div><h1>Every journey starts here<span>.</span></h1><p>Your electric fleet. Connected and in control.</p></div>
+        <div class="connection"><span class="status-dot"></span><span id="connection-label">Connecting to fleet</span><span id="last-sync">Waiting for telemetry</span></div>
+      </section>
+
+      <section class="fleet-summary" aria-label="Fleet summary">
+        <div class="summary-item"><span class="summary-icon" data-icon="fleet"></span><div><span class="summary-label">CONNECTED VEHICLES</span><strong id="total-count">— <small>vehicles</small></strong></div><span class="summary-note">All systems online</span></div>
+        <div class="summary-item"><span class="summary-icon" data-icon="battery"></span><div><span class="summary-label">AVERAGE CHARGE</span><strong id="average-soc">—<small>%</small></strong></div><div class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="summary-item"><span class="summary-icon" data-icon="bolt"></span><div><span class="summary-label">CURRENTLY CHARGING</span><strong id="charging-count">— <small>vehicle</small></strong></div><span class="summary-note accent">Electric, always.</span></div>
+      </section>
+
+      <div class="dashboard-grid">
+        <aside class="fleet-panel" aria-label="Select a vehicle">
+          <div class="section-title"><h2>Your fleet</h2><span class="count-badge">04</span></div>
+          <p class="section-caption">Select a vehicle to manage remotely.</p>
+          <div id="fleet-list" class="fleet-list"><div class="loading-state">Connecting to your vehicles…</div></div>
+          <div class="fleet-footer"><span data-icon="shield"></span><p>Connected with confidence<span>Simulated commands. No real vehicles affected.</span></p></div>
+        </aside>
+
+        <div class="detail-column">
+          <section id="vehicle-detail" class="vehicle-card" aria-label="Selected vehicle" aria-busy="true">
+            <div class="loading-state">Loading vehicle telemetry…</div>
+          </section>
+          <section class="activity-panel" aria-label="Remote command audit log">
+            <div class="activity-heading"><div><h2>Remote activity <span class="live-badge"><i></i> LIVE</span></h2><p>A record of every command. Complete peace of mind.</p></div><span data-icon="history"></span></div>
+            <div class="log-labels"><span>COMMAND</span><span>STATUS</span><span>TIME</span></div>
+            <div id="event-log" role="log" aria-live="polite" aria-relevant="additions text"><div class="empty-log">No commands yet. Your next action will appear here.</div></div>
+          </section>
+        </div>
+      </div>
+      <footer class="page-footer"><span>EQ REMOTE SERVICES <span class="footer-line">/</span> THE FUTURE, WITHIN REACH.</span><span>Demo experience · Simulated vehicle data</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

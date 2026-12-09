@@ -55,7 +55,7 @@ export function createServer() {
         return json(res, 200, { status: 'ok', service: 'EQ Remote Services', mocked: true });
       }
       if (pathname === '/api/vehicles' && req.method === 'GET') return json(res, 200, fleet);
-      const route = pathname.match(/^\/api\/vehicles\/([^/]+)\/(lock|charging|events)$/);
+      const route = pathname.match(/^\/api\/vehicles\/([^/]+)\/(lock|charging|climate|events)$/);
       if (route) {
         const [, vin, action] = route;
         const vehicle = fleet.find(item => item.vin === vin);
@@ -72,6 +72,17 @@ export function createServer() {
             return json(res, 400, { error: 'locked must be a boolean' });
           }
           vehicle.locked = body.locked ?? !vehicle.locked;
+        } else if (action === 'climate') {
+          if (typeof body.targetTemp !== 'number' || !Number.isFinite(body.targetTemp) || body.targetTemp < 16 || body.targetTemp > 28) {
+            return json(res, 400, { error: 'targetTemp must be a number between 16 and 28°C (inclusive)' });
+          }
+          if (typeof body.departureTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.departureTime)) {
+            return json(res, 400, { error: 'departureTime must be a valid time in HH:mm format' });
+          }
+          if (vehicle.soc < 20) {
+            return json(res, 409, { error: 'Climate scheduling requires at least 20% battery charge for battery protection' });
+          }
+          vehicle.climate = { targetTemp: body.targetTemp, departureTime: body.departureTime };
         } else {
           if ('charging' in body && ![true, false, 'charging', 'idle'].includes(body.charging)) {
             return json(res, 400, { error: 'charging must be a boolean, "charging", or "idle"' });
@@ -84,7 +95,10 @@ export function createServer() {
           id: randomUUID(), vin, command: action, status: 'success',
           message: action === 'lock'
             ? (vehicle.locked ? 'Vehicle locked' : 'Vehicle unlocked')
-            : (vehicle.charging === 'charging' ? 'Charging started' : 'Charging stopped'),
+            : action === 'climate'
+              ? `Climate scheduled to ${vehicle.climate.targetTemp}°C for ${vehicle.climate.departureTime}`
+              : (vehicle.charging === 'charging' ? 'Charging started' : 'Charging stopped'),
+          ...(action === 'climate' && { targetTemp: body.targetTemp, departureTime: body.departureTime }),
           timestamp: new Date().toISOString(),
         };
         logs.get(vin).unshift(event);

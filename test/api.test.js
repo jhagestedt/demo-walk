@@ -55,6 +55,71 @@ test('charging toggles and accepts boolean or string states', async t => {
   assert.equal((await request(path, { charging: 'idle' })).data.vehicle.charging, 'idle');
 });
 
+test('valid 22°C climate request stores the active schedule and an audit entry', async t => {
+  const request = await setup(t);
+  const schedule = { targetTemp: 22, departureTime: '07:30' };
+  const { status, data } = await request(`/api/vehicles/${vin}/climate`, schedule);
+  assert.equal(status, 200);
+  assert.deepEqual(data.vehicle.climate, schedule);
+  assert.equal(data.vehicle.cabin, 21);
+  assert.equal(data.event.command, 'climate');
+  assert.equal(data.event.status, 'success');
+  assert.equal(data.event.vin, vin);
+  assert.equal(data.event.targetTemp, 22);
+  assert.equal(data.event.departureTime, '07:30');
+  assert.match(data.event.message, /22°C.*07:30/);
+  assert.ok(Number.isFinite(Date.parse(data.event.timestamp)));
+  assert.deepEqual((await request('/api/vehicles')).data[0].climate, schedule);
+  assert.deepEqual((await request(`/api/vehicles/${vin}/events`)).data, [data.event]);
+  const replacement = { targetTemp: 24, departureTime: '08:15' };
+  const next = await request(`/api/vehicles/${vin}/climate`, replacement);
+  assert.deepEqual(next.data.vehicle.climate, replacement);
+  assert.notEqual(next.data.event.id, data.event.id);
+  assert.deepEqual((await request(`/api/vehicles/${vin}/events`)).data, [next.data.event, data.event]);
+});
+
+test('climate rejects out-of-range and nonnumeric temperatures without mutation', async t => {
+  const request = await setup(t);
+  for (const targetTemp of [15, 29, 61, 82, '22', null, true]) {
+    const result = await request(`/api/vehicles/${vin}/climate`, { targetTemp, departureTime: '07:30' });
+    assert.equal(result.status, 400);
+    assert.match(result.data.error, /targetTemp.*number.*16.*28/);
+  }
+  assert.equal((await request(`/api/vehicles/${vin}/climate`, { departureTime: '07:30' })).status, 400);
+  assert.equal((await request('/api/vehicles')).data[0].climate, undefined);
+  assert.deepEqual((await request(`/api/vehicles/${vin}/events`)).data, []);
+});
+
+test('climate accepts both inclusive temperature boundaries', async t => {
+  const request = await setup(t);
+  for (const targetTemp of [16, 28]) {
+    assert.equal((await request(`/api/vehicles/${vin}/climate`, { targetTemp, departureTime: '07:30' })).status, 200);
+  }
+});
+
+test('climate rejects invalid departure times without mutation', async t => {
+  const request = await setup(t);
+  for (const departureTime of [undefined, null, 730, '', '7:30', '24:00', '07:60']) {
+    const result = await request(`/api/vehicles/${vin}/climate`, { targetTemp: 22, departureTime });
+    assert.equal(result.status, 400);
+    assert.match(result.data.error, /departureTime.*HH:mm/);
+  }
+  assert.equal((await request('/api/vehicles')).data[0].climate, undefined);
+  assert.deepEqual((await request(`/api/vehicles/${vin}/events`)).data, []);
+});
+
+test('CLA Electric below 20% SoC rejects climate scheduling for battery protection', async t => {
+  const request = await setup(t);
+  const claVin = 'W1K5J4HB7SA003003';
+  const before = (await request('/api/vehicles')).data.find(vehicle => vehicle.vin === claVin);
+  assert.equal(before.soc, 15);
+  const result = await request(`/api/vehicles/${claVin}/climate`, { targetTemp: 22, departureTime: '07:30' });
+  assert.equal(result.status, 409);
+  assert.match(result.data.error, /20%.*battery.*protection/);
+  assert.deepEqual((await request('/api/vehicles')).data.find(vehicle => vehicle.vin === claVin), before);
+  assert.deepEqual((await request(`/api/vehicles/${claVin}/events`)).data, []);
+});
+
 test('audit events are newest first, timestamped, unique, and vehicle-specific', async t => {
   const request = await setup(t);
   const path = `/api/vehicles/${vin}`;
@@ -90,8 +155,10 @@ test('unknown VINs/routes and incorrect HTTP methods have appropriate errors', a
   const request = await setup(t);
   assert.equal((await request('/api/vehicles/unknown/lock', {})).status, 404);
   assert.equal((await request('/api/vehicles/unknown/events')).status, 404);
+  assert.equal((await request('/api/vehicles/unknown/climate', {})).status, 404);
   assert.equal((await request('/api/unknown')).status, 404);
   assert.equal((await request(`/api/vehicles/${vin}/lock`)).status, 405);
+  assert.equal((await request(`/api/vehicles/${vin}/climate`)).headers.get('allow'), 'POST');
   assert.equal((await request(`/api/vehicles/${vin}/events`, {})).status, 405);
   assert.equal((await request('/api/vehicles', {})).status, 405);
   assert.equal((await request('/api/health', {})).headers.get('allow'), 'GET');
